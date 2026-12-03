@@ -24,9 +24,22 @@ Every endpoint the bridge answers is listed, with its coverage level and notes, 
 | Voice messages | `/tts/3/single`, `/multi`, `/advanced`: text-to-speech or audio, key collection, repeat, transfers, machine detection, retries; `/voice/ctc/1/send` click-to-call; reports and logs | Voice API with NCCO |
 | Calls API | Create, get, hang up, say, play, capture DTMF, send DTMF, connect, dialogs; call events | Voice API |
 | Numbers and account | Search, buy, list, cancel, inbound SMS forwarding, voice setup; balance | Numbers API, Account API |
+| 2FA | `/2fa/2/applications`, message templates, send / resend / verify PIN over SMS, voice and email | Verify API (v2) |
+| Number lookup | `/number/1/query`, `/number/1/notify` | Number Insight |
+| Webhook settings | `/subscriptions/1/...` subscriptions, notification profiles, BASIC security | Kept by the bridge and applied when it forwards webhooks |
+| Blocklist | `/platform/1/blocklists` | Kept and enforced by the bridge: blocked destinations never reach Vonage |
+| Channel management | RCS senders (list, get, launch status, test numbers), WhatsApp business profile and logo | Channel Manager |
+| Accounts | Sub-accounts, API keys, audit log, applications and entities | Subaccounts API, Audit API, bridge keys |
+| Usage and metrics | `/billing/1/usage/query`, `/metrics/1/query-aggregate-data` | Computed from the bridge's own records |
+| Registration | Resource search, registration requests (recorded only), inbound configurations | Numbers API; registration itself is filed with Vonage |
 | Webhooks | Delivery reports, seen reports, incoming messages, voice reports, call events, in Infobip's shapes | Vonage status, inbound and event webhooks |
 
-Not translated, each with a pointer to what to use on Vonage instead: URL shortening and click tracking, conversion tracking, WhatsApp payments, RCS capability checks and provider templates, IVR scenarios, number masking, stored voice files, mid-call recording, 2FA and number lookup.
+Not translated, each with a pointer to what to use on Vonage instead: URL shortening and click tracking, conversion tracking, WhatsApp payments, WhatsApp quality rating, RCS capability checks and provider templates, creating RCS senders (Vonage needs carrier compliance details Infobip's body does not carry), IVR scenarios, number masking, stored voice files and mid-call recording.
+
+Two behaviours worth knowing before a migration:
+
+- **2FA wording.** Codes are sent by Vonage Verify, which uses its own message text in the template language. A custom `messageText` is stored but not sent. Code length, expiry, sender and channel are honoured; Verify allows at most 3 wrong attempts.
+- **Registration requests.** `/resources/1/requests` records the request and returns it, but does not file anything with carriers. The answer says so in a `note` field.
 
 ### What the bridge does itself
 
@@ -129,7 +142,7 @@ bridge.translate.voiceNcco(conn, { text: 'Press 1', language: 'en-gb', maxDtmf: 
 npm test
 ```
 
-Six suites (SMS, WhatsApp, RCS, voice messages, Calls API, numbers and unified API) check the translation of requests and of simulated Vonage webhooks. They use dry-run mode, so nothing is sent. `test/live.js` sends real messages to numbers you give in environment variables; those cost money.
+Seven suites (SMS, WhatsApp, RCS, voice messages, Calls API, numbers and unified API, management and 2FA) check the translation of requests and of simulated Vonage webhooks. They use dry-run mode, so nothing is sent. `test/live.js` sends real messages to numbers you give in environment variables; those cost money.
 
 ## How it is built
 
@@ -140,6 +153,8 @@ lib/pipeline.js    the path every message takes: dispatch, register, status webh
 lib/sms.js         SMS            lib/whatsapp.js   WhatsApp        lib/rcs.js      RCS
 lib/messages.js    unified API    lib/voice.js      voice messages  lib/calls.js    Calls API
 lib/numbers.js     numbers and account              lib/text.js     SMS part counting, transliteration
+lib/manage.js      subscriptions, blocklist, accounts, API keys, audit, usage, resources, Channel Manager
+lib/verify.js      2FA on Vonage Verify, number lookup on Number Insight
 lib/library.js     the translators as a library
 ```
 
@@ -162,6 +177,11 @@ The translations were written against the published specifications of both platf
   - Subscriptions: https://api.infobip.com/platform/1/openapi/subscriptions-api
   - 2FA: https://api.infobip.com/platform/1/openapi/2fa
   - Number lookup: https://api.infobip.com/platform/1/openapi/number-lookup
+  - Blocklist: https://api.infobip.com/platform/1/openapi/blocklist
+  - Applications and entities: https://api.infobip.com/platform/1/openapi/application-entity
+  - Resources (registration): https://api.infobip.com/platform/1/openapi/resources
+  - Billing usage: https://api.infobip.com/platform/1/openapi/billing-usage-api
+  - Metrics: https://api.infobip.com/platform/1/openapi/metrics-api
 - API reference: https://www.infobip.com/docs/api
 - Status and error codes: https://www.infobip.com/docs/essentials/api-essentials/response-status-and-error-codes
 - Official Java SDK, used to cross-check models: https://github.com/infobip/infobip-api-java-client
@@ -179,6 +199,12 @@ The translations were written against the published specifications of both platf
 - Numbers API: https://developer.vonage.com/en/api/numbers
 - Account API: https://developer.vonage.com/en/api/account
 - Application API: https://developer.vonage.com/en/api/application.v2
+- Verify API (v2): https://developer.vonage.com/en/api/verify.v2
+- Number Insight: https://developer.vonage.com/en/api/number-insight
+- Subaccounts API: https://developer.vonage.com/en/api/subaccounts
+- Audit API: https://developer.vonage.com/en/api/audit
+- Channel Manager (RCS agents and test devices, WhatsApp number profile): `https://api.nexmo.com/v1/channel-manager/...`, the API behind the Vonage dashboard's RCS and WhatsApp pages. It has no public reference page; the calls used are in `lib/manage.js`.
+- 10DLC API (US long code registration, referenced for registration requests): https://developer.vonage.com/en/api/10dlc
 - Vonage Cloud Runtime: https://developer.vonage.com/en/vonage-cloud-runtime/overview
 
 ### Channel formats carried through Vonage's custom message type

@@ -83,7 +83,7 @@ const api = express.Router();
 api.use(core.authMw);
 const hooks = express.Router({ mergeParams: true });
 require('./lib/pipeline')({ app, api, hooks, core });
-for (const m of ['sms', 'whatsapp', 'rcs', 'messages', 'voice', 'calls', 'numbers', 'extras']) { try { require('./lib/' + m)({ app, api, hooks, core }); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes('./lib/' + m)) throw e; log('[boot] module not present yet:', m); } }
+for (const m of ['sms', 'whatsapp', 'rcs', 'messages', 'voice', 'calls', 'numbers', 'manage', 'verify']) { try { require('./lib/' + m)({ app, api, hooks, core }); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes('./lib/' + m)) throw e; log('[boot] module not present yet:', m); } }
 
 // Vonage -> bridge webhooks (addresses carry the connection id and its secret)
 app.use('/hooks/:cid/:secret', async (req, res, next) => {

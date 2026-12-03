@@ -25,6 +25,6 @@ let pass = 0, fail = 0;
 const ok = (name, cond, detail) => { if (cond) pass++; else { fail++; console.log('FAIL', name, detail === undefined ? '' : JSON.stringify(detail).slice(0, 400)); } };
 const done = () => { console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); };
 // a tiny receiver that plays the customer's webhook endpoint
-function receiver(port) { const got = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', (d) => b += d); req.on('end', () => { try { got.push({ path: req.url, body: JSON.parse(b) }); } catch (e) { got.push({ path: req.url, raw: b }); } res.end('ok'); }); }).listen(port); return { got, url: 'http://localhost:' + port, close: () => s.close() }; }
+function receiver(port) { const got = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', (d) => b += d); req.on('end', () => { try { got.push({ path: req.url, headers: req.headers, body: JSON.parse(b) }); } catch (e) { got.push({ path: req.url, headers: req.headers, raw: b }); } res.end('ok'); }); }).listen(port); return { got, url: 'http://localhost:' + port, close: () => s.close() }; }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 module.exports = { boot, ok, done, receiver, wait };
