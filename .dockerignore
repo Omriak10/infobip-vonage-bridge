@@ -1,7 +1,0 @@
-node_modules
-.git
-vcr.yml
-*.key
-.env
-.local-state.json
-test
