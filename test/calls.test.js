@@ -1,0 +1,34 @@
+'use strict';
+const { boot, ok, done, receiver, wait } = require('./harness');
+(async () => {
+  const t = await boot({ voice: '447700900500' }); const { call, core, conn } = t; let r, b;
+  r = await call('POST', '/calls/1/calls', { endpoint: { type: 'PHONE', phoneNumber: '41792036727' }, from: '41793026834', connectTimeout: 30, maxDuration: 300, callsConfigurationId: 'cfg1', machineDetection: { enabled: true } }); b = r.body.vonageRequests[0].request.body;
+  ok('create call', b.to[0].number === '41792036727' && b.from.number === '41793026834' && b.ringing_timer === 30 && b.length_timer === 300 && b.machine_detection === 'continue' && b.ncco[0].action === 'conversation', b);
+  r = await call('POST', '/calls/1/calls/abc-uuid/say', { text: 'Hello', language: 'en', loopCount: 2 }); b = r.body.vonageRequests[0].request.body;
+  ok('say', b.action === 'transfer' && b.destination.ncco[0].action === 'talk' && b.destination.ncco[0].loop === 2 && b.destination.ncco[1].action === 'notify' && b.destination.ncco[1].payload.type === 'SAY_FINISHED' && b.destination.ncco[2].action === 'conversation', b);
+  r = await call('POST', '/calls/1/calls/abc-uuid/play', { content: { type: 'URL', fileUrl: 'https://x/a.mp3' } }); b = r.body.vonageRequests[0].request.body;
+  ok('play url', b.destination.ncco[0].action === 'stream' && b.destination.ncco[0].streamUrl[0] === 'https://x/a.mp3', b);
+  r = await call('POST', '/calls/1/calls/abc-uuid/capture/dtmf', { maxLength: 4, timeout: 5000, terminator: '#', playContent: { type: 'TEXT', text: 'Enter your code', language: 'en' } }); b = r.body.vonageRequests[0].request.body.destination.ncco;
+  ok('capture', b[0].action === 'talk' && b[0].bargeIn === true && b[1].action === 'input' && b[1].dtmf.maxDigits === 4 && b[1].dtmf.timeOut === 5 && b[1].dtmf.submitOnHash === true, b);
+  r = await call('POST', '/calls/1/calls/abc-uuid/play', { content: { type: 'FILE', fileId: 'x' } }); ok('stored file is 501', r.status === 501, r.body);
+  r = await call('GET', '/calls/1/calls/nope'); ok('unknown call 404', r.status === 404, r.body);
+  // events
+  const rx = receiver(8902); conn.forward.voiceEventUrl = rx.url + '/ev'; await core.saveConn(conn);
+  await core.state.hset(`calls:${conn.id}`, 'UU-1', { id: 'UU-1', tag: 'tag1', room: 'ibb-tag1', endpoint: { type: 'PHONE', phoneNumber: '41792036727' }, from: '41793026834', to: '41792036727', direction: 'OUTBOUND', state: 'CALLING', startTime: Date.now(), callsConfigurationId: 'cfg1' });
+  await core.state.hset(`calltag:${conn.id}`, 'tag1', 'UU-1');
+  const H = `/hooks/${conn.id}/${conn.hookSecret}`; const post = (p, o) => fetch(t.base + H + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+  await post('/voice/event?call=tag1', { status: 'ringing', uuid: 'UU-1' }); await post('/voice/event?call=tag1', { status: 'answered', uuid: 'UU-1' });
+  await post('/voice/callnote?call=UU-1&t=DTMF_CAPTURED', { dtmf: { digits: '1234', timed_out: false } });
+  await post('/voice/callnote?call=UU-1', { payload: { type: 'SAY_FINISHED' } });
+  await post('/voice/event?call=tag1', { status: 'completed', uuid: 'UU-1', duration: '42' });
+  const ans = await (await post('/voice/answer', { uuid: 'IN-UU', from: '447700900123', to: '447700900500' })).json();
+  await wait(600); const types = rx.got.map((g) => g.body.type);
+  ok('event sequence', ['CALL_RINGING', 'CALL_ESTABLISHED', 'DTMF_CAPTURED', 'SAY_FINISHED', 'CALL_FINISHED', 'CALL_RECEIVED'].every((x) => types.includes(x)), types);
+  const fin = rx.got.find((g) => g.body.type === 'CALL_FINISHED').body, dt = rx.got.find((g) => g.body.type === 'DTMF_CAPTURED').body, rec = rx.got.find((g) => g.body.type === 'CALL_RECEIVED').body;
+  ok('finished event', fin.callId === 'UU-1' && fin.callsConfigurationId === 'cfg1' && fin.properties.callLog.duration === 42 && fin.properties.callLog.errorCode.name === 'NORMAL_HANGUP' && fin.properties.callLog.state === 'FINISHED', fin);
+  ok('dtmf event', dt.properties.dtmf === '1234' && dt.properties.timeout === false, dt);
+  ok('incoming call', ans[0].action === 'conversation' && rec.properties.call.direction === 'INBOUND' && rec.properties.call.from === '447700900123', rec);
+  r = await call('GET', '/calls/1/calls/UU-1'); ok('get call', r.body.state === 'FINISHED' && r.body.id === 'UU-1', r.body);
+  r = await call('GET', '/calls/1/calls/IN-UU'); ok('incoming call is listed', r.body.direction === 'INBOUND', r.body);
+  rx.close(); done();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,36 @@
+'use strict';
+const { boot, ok, done, receiver, wait } = require('./harness');
+(async () => {
+  const t = await boot({ voice: '447700900500' }); const { call, core, conn } = t; let r, b;
+  const body = (x, i = 0) => x.body.vonageRequests[i].request.body;
+  r = await call('POST', '/tts/3/single', { from: '41793026700', to: '41793026727', text: 'Test Voice message.', language: 'en' }); b = body(r);
+  ok('single', b.to[0].number === '41793026727' && b.from.number === '41793026700' && b.ncco[0].action === 'talk' && b.ncco[0].text === 'Test Voice message.' && b.ncco[0].language === 'en-US' && /voice\/event\?m=/.test(b.event_url[0]), b);
+  r = await call('POST', '/tts/3/multi', { messages: [{ to: ['41793026727', '41793026731'], text: 'Hallo', language: 'de' }] });
+  ok('multi + default caller', r.body.vonageRequests.length === 2 && body(r, 1).from.number === '447700900500' && body(r, 1).ncco[0].language === 'de-DE', r.body);
+  r = await call('POST', '/tts/3/advanced', { bulkId: 'VB', messages: [{ from: '41793026700', destinations: [{ to: '41793026727', messageId: 'v-1' }], text: 'Press 1', language: 'en-gb', speechRate: 1.5, pause: 3, maxDtmf: 1, dtmfTimeout: 5, ringTimeout: 30, callTimeout: 120, machineDetection: 'hangup', repeatDtmf: '9', callTransfers: [{ if: 'DTMF', equals: '2', transferTo: '41793026700', callTransferMaxDuration: 45 }] }] }); b = body(r);
+  ok('advanced', b.machine_detection === 'hangup' && b.ringing_timer === 30 && b.length_timer === 120 && b.ncco[0].bargeIn === true && /<break time='3s'\/>/.test(b.ncco[0].text) && /rate='150%'/.test(b.ncco[0].text) && b.ncco[0].language === 'en-GB' && b.ncco[1].action === 'input' && b.ncco[1].dtmf.maxDigits === 1 && b.ncco[1].dtmf.timeOut === 5, b);
+  r = await call('POST', '/tts/3/single', { from: '41793026700', to: '41793026727', audioFileUrl: 'https://x/a.mp3' }); b = body(r); ok('audio file', b.ncco[0].action === 'stream' && b.ncco[0].streamUrl[0] === 'https://x/a.mp3', b);
+  r = await call('POST', '/voice/ctc/1/send', { messages: [{ from: '41793026700', fromB: '41793026701', destinationA: '41793026727', destinationB: '41793026731', text: 'Connecting you', maxDuration: 60 }] }); b = body(r);
+  ok('click to call', b.to[0].number === '41793026727' && b.ncco[0].action === 'talk' && b.ncco[1].action === 'connect' && b.ncco[1].endpoint[0].number === '41793026731' && b.ncco[1].from === '41793026701' && b.ncco[1].limit === 60, b);
+  r = await call('POST', '/tts/3/single', { from: '1', to: '41793026727' }); ok('needs text', r.status === 400, r.body);
+  // report + key handling
+  const rx = receiver(8901); const H = `/hooks/${conn.id}/${conn.hookSecret}`;
+  const mk = (id, fmt) => core.regPut(conn, { id, vids: ['VU-' + id], channel: 'voice', family: 'voice', fmt, to: '41793026727', from: '41793026700', bulkId: 'VB', sentAt: Date.now(), parts: 1, notifyUrl: rx.url + '/dlr', callbackData: 'cb', kind: 'tts', feature: 'Voice-message', tts: { text: 'Press 1', maxDtmf: 1, repeatDtmf: '9', callTransfers: [{ if: 'DTMF', equals: '2', transferTo: '41793026700', callTransferMaxDuration: 45 }] } });
+  await mk('va', 'voice2'); await mk('vb', 'voice1'); await mk('vc', 'voice2');
+  const ev = (id, o) => fetch(t.base + H + '/voice/event?m=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+  const inp = async (id, d) => (await fetch(t.base + H + '/voice/input?m=' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dtmf: { digits: d } }) })).json();
+  await ev('va', { status: 'answered', timestamp: '2026-12-03T10:00:05Z' });
+  const rep = await inp('va', '9'); ok('repeat key replays the message', rep.length === 2 && rep[0].action === 'talk', rep);
+  const tr = await inp('va', '2'); ok('transfer key connects', tr.length === 1 && tr[0].action === 'connect' && tr[0].endpoint[0].number === '41793026700' && tr[0].limit === 45, tr);
+  await ev('va', { status: 'completed', duration: '12', rate: '0.012', network: '22801', end_time: '2026-12-03T10:00:17Z' });
+  await ev('vb', { status: 'busy' }); await ev('vc', { status: 'machine' }); await ev('vc', { status: 'completed', duration: '0' });
+  await wait(600); const g = (id) => (rx.got.find((x) => x.body.results[0].messageId === id) || {}).body;
+  const a = g('va') && g('va').results[0];
+  ok('answered report v2', a && a.status.name === 'DELIVERED_TO_HANDSET' && a.error.name === 'VOICE_ANSWERED' && a.voiceCall.duration === 12 && a.voiceCall.dtmfCodes === '92' && a.voiceCall.feature === 'Voice-message' && a.price.pricePerSecond === 0.0002 && a.mccMnc === '22801' && a.from === '41793026700', a);
+  const bb = g('vb') && g('vb').results[0]; ok('busy report v1', bb && bb.status.groupName === 'UNDELIVERABLE' && bb.error.name === 'EC_VOICE_USER_BUSY' && !bb.voiceCall && typeof bb.startTime === 'number', bb);
+  const cc = g('vc') && g('vc').results[0]; ok('machine report', cc && cc.error.name === 'VOICE_ANSWERED_MACHINE', cc);
+  r = await call('GET', '/voice/1/reports'); ok('pull v2 reports', r.body.results.length === 2, r.body);
+  r = await call('GET', '/tts/3/reports'); ok('pull v1 reports', r.body.results.length === 1, r.body);
+  r = await call('GET', '/tts/3/voices/en'); ok('voices', r.body.voices.length === 1, r.body);
+  rx.close(); done();
+})().catch((e) => { console.error(e); process.exit(1); });

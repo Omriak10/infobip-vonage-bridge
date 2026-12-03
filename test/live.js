@@ -1,0 +1,24 @@
+'use strict';
+// LIVE sends (these cost money). usage: node test/live.js sms|wa-text|wa-carousel|...   Needs BRIDGE_TEST_CREDS, LIVE_SMS_TO, LIVE_WA_TO, LIVE_WA_FROM.
+const { boot } = require('./harness');
+const SMS_TO = process.env.LIVE_SMS_TO, WA_TO = process.env.LIVE_WA_TO, WA_FROM = process.env.LIVE_WA_FROM;
+const show = (n, r) => console.log(n, '->', r.status, JSON.stringify(r.body).slice(0, 700));
+const card = (img, path) => ({ header: { type: 'IMAGE', mediaUrl: img }, buttons: [{ type: 'URL', parameter: path }] });
+(async () => {
+  const t = await boot({ sms: 'Vonage', whatsapp: WA_FROM }); const what = process.argv.slice(2); const live = { dry: false };
+  if (what.includes('sms')) show('SMS  POST /sms/2/text/advanced', await t.call('POST', '/sms/2/text/advanced', { messages: [{ from: 'Vonage', destinations: [{ to: SMS_TO }], text: 'Hello from the Infobip bridge: this SMS was sent with an Infobip-format request and delivered by Vonage.' }], includeSmsCountInResponse: true }, live));
+  if (what.includes('sms3')) show('SMS  POST /sms/3/messages', await t.call('POST', '/sms/3/messages', { messages: [{ sender: 'Vonage', destinations: [{ to: SMS_TO }], content: { text: 'Infobip bridge test 2: sent with the newest Infobip SMS format (version 3).' } }] }, live));
+  if (what.includes('wa-text')) show('WA   POST /whatsapp/1/message/text', await t.call('POST', '/whatsapp/1/message/text', { from: WA_FROM, to: WA_TO, content: { text: 'Hello from the Infobip bridge: an Infobip-format WhatsApp text, delivered by Vonage.' } }, live));
+  if (what.includes('wa-buttons')) show('WA   POST /whatsapp/1/message/interactive/buttons', await t.call('POST', '/whatsapp/1/message/interactive/buttons', { from: WA_FROM, to: WA_TO, content: { body: { text: 'Infobip-format interactive buttons, delivered by Vonage. Did it arrive?' }, action: { buttons: [{ type: 'REPLY', id: 'yes', title: 'Yes' }, { type: 'REPLY', id: 'no', title: 'No' }] } } }, live));
+  if (what.includes('wa-carousel')) {
+    const lib = JSON.parse(require('fs').readFileSync(process.env.LIVE_CAROUSEL_SPEC, 'utf8'));
+    show('WA   POST /whatsapp/1/message/template (carousel)', await t.call('POST', '/whatsapp/1/message/template', { messages: [{ from: WA_FROM, to: WA_TO, content: { templateName: lib.name, language: 'en', templateData: { body: { placeholders: [process.env.LIVE_NAME || 'there'] }, carousel: { cards: lib.cards.map((c) => card(c.imageUrl, c.path)) } } } }] }, live));
+  }
+  if (what.includes('wa-media-carousel')) show('WA   POST /whatsapp/1/message/interactive/media-carousel', await t.call('POST', '/whatsapp/1/message/interactive/media-carousel', { from: WA_FROM, to: WA_TO, content: { body: { text: 'Infobip-format interactive carousel, delivered by Vonage.' }, action: { type: 'URL', cards: JSON.parse(require('fs').readFileSync(process.env.LIVE_CAROUSEL_SPEC, 'utf8')).cards.slice(0, 3).map((c) => ({ header: { type: 'IMAGE', url: c.imageUrl }, body: { text: c.body }, button: { displayText: 'Learn more', url: 'https://www.vonage.com/' + c.path } })) } } }, live));
+  const RCS_FROM = process.env.LIVE_RCS_FROM, VOICE_FROM = process.env.LIVE_VOICE_FROM;
+  if (what.includes('rcs-text')) show('RCS  POST /rcs/2/messages (text + suggestions)', await t.call('POST', '/rcs/2/messages', { messages: [{ sender: RCS_FROM, destinations: [{ to: SMS_TO }], content: { type: 'TEXT', text: 'Hello from the Infobip bridge: an Infobip-format RCS message, delivered by Vonage. Did it arrive?', suggestions: [{ type: 'REPLY', text: 'Yes', postbackData: 'yes' }, { type: 'OPEN_URL', text: 'Vonage RCS', postbackData: 'site', url: 'https://www.vonage.com/communications-apis/messages/features/rcs/' }] } }] }, live));
+  if (what.includes('rcs-carousel')) { const cards = JSON.parse(require('fs').readFileSync(process.env.LIVE_CAROUSEL_SPEC, 'utf8')).cards.slice(0, 4);
+    show('RCS  POST /rcs/2/messages (carousel)', await t.call('POST', '/rcs/2/messages', { messages: [{ sender: RCS_FROM, destinations: [{ to: SMS_TO }], content: { type: 'CAROUSEL', cardWidth: 'MEDIUM', contents: cards.map((c) => ({ title: c.body.split(':')[0], description: c.body.split(': ').slice(1).join(': '), media: { file: { url: c.imageUrl }, height: 'MEDIUM' }, suggestions: [{ type: 'OPEN_URL', text: 'Learn more', postbackData: c.path, url: 'https://www.vonage.com/' + c.path }] })) } }] }, live)); }
+  if (what.includes('call')) show('CALL POST /tts/3/advanced', await t.call('POST', '/tts/3/advanced', { messages: [{ from: VOICE_FROM, destinations: [{ to: SMS_TO }], text: 'Hello. This call was requested in the Infobip voice message format and placed by the Vonage Voice A P I, through the bridge. Goodbye.', language: 'en-gb', ringTimeout: 30 }] }, live));
+  await new Promise((r) => setTimeout(r, 1500)); process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

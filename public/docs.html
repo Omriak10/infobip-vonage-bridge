@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infobip to Vonage bridge</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#871EFF;--navy:#131415;--ink:#15202b;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6f9;--ok:#15803d;--mid:#b45309;--no:#64748b;--code:#0f172a}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5}
+.top{background:var(--navy);padding:14px 28px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}.top b{font-size:18px;color:#fff;margin-right:10px}.top span{color:#9fb3c8;font-size:14px;border-left:1px solid #2a4461;padding-left:14px}
+.top a{margin-left:auto;border:1px solid #2a4461;color:#fff;border-radius:8px;padding:7px 14px;font-size:14px;text-decoration:none}
+main{max-width:1100px;margin:0 auto;padding:30px 20px 90px}h1{font-size:34px;line-height:1.15;margin:0 0 8px}h2{font-size:23px;margin:36px 0 10px}h3{font-size:18px;margin:22px 0 8px}
+.lead{font-size:18.5px;color:#475569;max-width:820px;margin:0 0 22px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
+pre{background:var(--code);color:#e2e8f0;border-radius:10px;padding:14px 16px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;margin:10px 0}code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:#eef2f7;padding:1px 5px;border-radius:5px}pre code{background:none;padding:0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}@media(max-width:800px){.steps{grid-template-columns:1fr}}.step{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fafbfd}.step b{color:var(--blue);font-size:13px;letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:4px}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 4px}.chip{border-radius:20px;padding:5px 14px;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px}
+td.m{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:nowrap;color:#475569}td.p{font-family:ui-monospace,Consolas,monospace;font-size:13px;word-break:break-word;min-width:220px}td.n{color:#475569;font-size:14px}
+.b{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:2px 10px;white-space:nowrap}.b.full{background:#dcfce7;color:var(--ok)}.b.partial{background:#fef3c7;color:var(--mid)}.b.none{background:#eef2f7;color:var(--no)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.filters button{border:1px solid #cbd5e1;background:#fff;border-radius:20px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}.filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+ul{margin:8px 0 0 20px;padding:0}li{margin:5px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:800px){.two{grid-template-columns:1fr}}.mut{color:var(--mut)}a{color:var(--blue)}
+</style></head><body>
+<div class="top"><svg viewBox="0 0 34 30" style="width:28px;height:25px;fill:#fff;flex:none"><path d="M13.031 14.745L6.656.6H0l9.547 21.486c.042.093.174.093.214 0l3.27-7.34zM26.933.6s-8.635 19.478-9.715 21.862c-2.582 5.697-4.495 7.123-6.444 7.428a.037.037 0 00-.031.037c0 .02.016.038.037.038h6.07c2.63-.045 4.526-2.103 6.6-6.648C24.6 20.796 34 .6 34 .6h-7.067z"/></svg><b>Vonage</b><span>Infobip to Vonage bridge</span><a href="/admin">Console</a></div>
+<main>
+<h1>Keep your Infobip code. Run it on Vonage.</h1>
+<p class="lead">This service accepts requests written for Infobip's API, sends them through the Vonage APIs, and returns answers, delivery reports and incoming messages in Infobip's formats. Moving to Vonage becomes two changes in your configuration.</p>
+<div class="card"><div class="steps">
+<div class="step"><b>1 · Base address</b>Replace <code>xxxxx.api.infobip.com</code> with this host:<pre><code id="base"></code></pre></div>
+<div class="step"><b>2 · API key</b>Replace your Infobip key with a bridge key. The header keeps its form:<pre><code>Authorization: App &lt;bridge key&gt;</code></pre></div>
+<div class="step"><b>3 · Webhooks</b>Your delivery report and incoming message addresses stay as they are. They are set on the connection, or per message with <code>notifyUrl</code>.</div>
+</div></div>
+
+<h2>Try it</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">Send an SMS, Infobip format</h3><pre><code id="ex1"></code></pre><div class="mut">The answer has Infobip's shape: <code>bulkId</code>, <code>messages[].messageId</code>, <code>status.groupName</code>.</div></div>
+<div class="card"><h3 style="margin-top:0">See the translation without sending</h3><pre><code id="ex2"></code></pre><div class="mut">With <code>X-Bridge-Dry-Run: true</code> nothing is sent or charged. The answer shows the exact Vonage request the call turns into.</div></div>
+</div>
+
+<h2>What is covered</h2>
+<div class="sum" id="sum"></div>
+<div class="card">
+<div class="filters" id="filters"></div>
+<div style="overflow:auto"><table><thead><tr><th>Infobip</th><th></th><th>Coverage</th><th>Runs on Vonage as</th><th>Notes</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<h2>How it behaves</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">Identifiers and statuses</h3><ul>
+<li>A <code>messageId</code> you send is kept; otherwise one is made. Reports and logs use that id, never the Vonage one.</li>
+<li>Statuses use Infobip's groups and names: <code>PENDING</code>, <code>DELIVERED</code>, <code>UNDELIVERABLE</code>, <code>EXPIRED</code>, <code>REJECTED</code>.</li>
+<li>Errors keep Infobip's two shapes: <code>requestError.serviceException</code> on older endpoints, <code>errorCode / description / violations</code> on the newer ones.</li>
+<li>Dates are written as <code>2026-01-31T16:00:00.000+0000</code>.</li>
+<li>Prices in reports are what Vonage charged, in the account currency.</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Things the bridge does itself</h3><ul>
+<li><b>Scheduling.</b> <code>sendAt</code>, delivery time windows and sending speed limits are held and released by the bridge, with the <code>/bulks</code> endpoints to reschedule, pause and cancel.</li>
+<li><b>Pull endpoints.</b> Reports and inbox are kept so <code>GET .../reports</code> and <code>/inbox/reports</code> work, each item returned once.</li>
+<li><b>Logs.</b> Eight days of what went through the bridge.</li>
+<li><b>Template media.</b> Example media for WhatsApp templates is downloaded and uploaded to WhatsApp for you.</li>
+<li><b>Retries.</b> Your webhook is retried on errors and timeouts.</li></ul></div>
+</div>
+<div class="card"><h3 style="margin-top:0">Differences to plan for</h3><ul>
+<li><b>Senders.</b> WhatsApp numbers and RCS agents must exist on the Vonage account and be linked to the connection's Vonage application. SMS sender rules are Vonage's and vary by country.</li>
+<li><b>WhatsApp templates.</b> Templates live in the WhatsApp Business Account. If the number is moved to Vonage with its account, they come with it; a new account needs them created again (the template endpoints here do that).</li>
+<li><b>Not translated.</b> URL shortening and click tracking, conversion tracking, WhatsApp payments, RCS capability checks and provider templates, IVR scenarios, number masking, stored voice files, mid-call recording, 2FA and number lookup. Each is listed above with what to use on Vonage.</li>
+<li><b>Voices.</b> Text-to-speech uses the Vonage voice for the language; a named voice cannot be chosen.</li></ul></div>
+
+<h2>Run it yourself</h2>
+<div class="card">The bridge is a small Node.js service. It runs on Vonage Cloud Runtime, in Docker, or with plain <code>node index.js</code>, and its translators can be imported as a library. See the README in the repository for setup, environment variables and the API sources used.</div>
+<p class="mut" style="font-size:13.5px">Infobip is a trademark of its owner. This is an independent compatibility layer and is not affiliated with or endorsed by Infobip.</p>
+</main>
+<script>
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const base = location.origin; document.getElementById('base').textContent = base;
+document.getElementById('ex1').textContent = `curl -X POST ${base}/sms/3/messages \\\n  -H "Authorization: App <bridge key>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"messages":[{"sender":"InfoSMS",\n       "destinations":[{"to":"447700900123"}],\n       "content":{"text":"Hello from Vonage"}}]}'`;
+document.getElementById('ex2').textContent = `curl -X POST ${base}/whatsapp/1/message/text \\\n  -H "Authorization: App <bridge key>" \\\n  -H "X-Bridge-Dry-Run: true" \\\n  -H "Content-Type: application/json" \\\n  -d '{"from":"447700900100","to":"447700900123",\n       "content":{"text":"Hello"}}'`;
+const LABEL = { full: 'Full', partial: 'Partial', none: 'Not available' }; let ALL = [], CH = 'All';
+function draw() {
+  const list = ALL.filter((f) => CH === 'All' || f.channel === CH);
+  document.getElementById('rows').innerHTML = list.map((f) => `<tr><td class="m">${esc(f.method)}</td><td class="p">${esc(f.path)}<div class="mut" style="font-family:'Source Sans 3',sans-serif;font-size:13.5px">${esc(f.title || '')}</div></td><td><span class="b ${f.level}">${LABEL[f.level]}</span></td><td class="n">${esc(f.vonage || '')}</td><td class="n">${esc(f.notes || '')}</td></tr>`).join('');
+  document.querySelectorAll('#filters button').forEach((b) => b.classList.toggle('on', b.dataset.c === CH));
+}
+fetch('/admin/api/features').then((r) => r.json()).then((d) => {
+  ALL = d.features; const chans = ['All'].concat([...new Set(ALL.map((f) => f.channel))]);
+  document.getElementById('filters').innerHTML = chans.map((c) => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  document.querySelectorAll('#filters button').forEach((b) => b.onclick = () => { CH = b.dataset.c; draw(); });
+  const n = (l) => ALL.filter((f) => f.level === l).length;
+  document.getElementById('sum').innerHTML = `<span class="chip"><span class="b full">Full</span> ${n('full')} endpoints and webhooks</span><span class="chip"><span class="b partial">Partial</span> ${n('partial')}</span><span class="chip"><span class="b none">Not available</span> ${n('none')}, each with the Vonage alternative</span>`;
+  draw();
+});
+</script></body></html>

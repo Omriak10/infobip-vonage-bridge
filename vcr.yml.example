@@ -1,0 +1,19 @@
+project:
+  name: infobip-bridge
+instance:
+  name: production
+  runtime: nodejs22
+  region: aws.euw1
+  application-id: <id from "vcr app create">
+  entrypoint: [node, index.js]
+  scaling:
+    min-scale: 1
+  environment:
+    - name: PUBLIC_BASE
+      value: 'https://<your instance host>'
+    - name: ADMIN_PASS
+      value: '<console password>'
+    - name: SESSION_SECRET
+      value: '<64 hex characters>'
+    - name: STATE_KEY
+      value: '<64 hex characters>'

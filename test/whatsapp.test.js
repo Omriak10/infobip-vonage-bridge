@@ -1,0 +1,57 @@
+'use strict';
+const { boot, ok, done, receiver, wait } = require('./harness');
+(async () => {
+  const t = await boot({ whatsapp: '447700900100' }); const { call, core, conn } = t; let r, b;
+  const body = (x) => x.body.vonageRequests[0].request.body;
+  r = await call('POST', '/whatsapp/1/message/text', { from: '447700900100', to: '447700900001', messageId: 'w1', content: { text: 'Some text' }, context: { replyToMessageId: 'abc-uuid' } }); b = body(r);
+  ok('text', b.message_type === 'text' && b.text === 'Some text' && b.channel === 'whatsapp' && b.to === '447700900001' && b.from === '447700900100' && b.client_ref === 'w1' && b.context.message_uuid === 'abc-uuid', b);
+  r = await call('POST', '/whatsapp/1/message/image', { to: '447700900001', content: { mediaUrl: 'https://x/y.jpg', caption: 'cap' } }); b = body(r);
+  ok('image + default sender', b.message_type === 'image' && b.image.url === 'https://x/y.jpg' && b.image.caption === 'cap' && b.from === '447700900100', b);
+  r = await call('POST', '/whatsapp/1/message/document', { to: '447700900001', content: { mediaUrl: 'https://x/y.pdf', filename: 'a.pdf' } }); b = body(r);
+  ok('document', b.message_type === 'file' && b.file.name === 'a.pdf', b);
+  r = await call('POST', '/whatsapp/1/message/location', { to: '447700900001', content: { latitude: 1.5, longitude: 2.5, name: 'N' } }); b = body(r);
+  ok('location', b.message_type === 'custom' && b.custom.type === 'location' && b.custom.location.latitude === 1.5 && b.custom.location.name === 'N', b);
+  r = await call('POST', '/whatsapp/1/message/contact', { to: '447700900001', content: { contacts: [{ name: { firstName: 'A', formattedName: 'A B' }, phones: [{ phone: '+1', type: 'CELL', waId: '1' }] }] } }); b = body(r);
+  ok('contact', b.custom.type === 'contacts' && b.custom.contacts[0].name.formatted_name === 'A B' && b.custom.contacts[0].phones[0].wa_id === '1', b);
+  r = await call('POST', '/whatsapp/1/message/interactive/buttons', { to: '447700900001', content: { body: { text: 'Pick' }, action: { buttons: [{ type: 'REPLY', id: '1', title: 'Yes' }, { type: 'REPLY', id: '2', title: 'No' }] }, header: { type: 'IMAGE', mediaUrl: 'https://x/i.jpg' }, footer: { text: 'f' } } }); b = body(r).custom.interactive;
+  ok('buttons', b.type === 'button' && b.action.buttons[1].reply.title === 'No' && b.header.image.link === 'https://x/i.jpg' && b.footer.text === 'f' && b.body.text === 'Pick', b);
+  r = await call('POST', '/whatsapp/1/message/interactive/list', { to: '447700900001', content: { body: { text: 'Pick' }, action: { title: 'Open', sections: [{ title: 'S', rows: [{ id: 'r1', title: 'Row', description: 'd' }] }] } } }); b = body(r).custom.interactive;
+  ok('list', b.type === 'list' && b.action.button === 'Open' && b.action.sections[0].rows[0].description === 'd', b);
+  r = await call('POST', '/whatsapp/1/message/interactive/url-button', { to: '447700900001', content: { body: { text: 'Go' }, action: { displayText: 'Open', url: 'https://x' } } }); b = body(r).custom.interactive;
+  ok('url button', b.type === 'cta_url' && b.action.parameters.display_text === 'Open', b);
+  r = await call('POST', '/whatsapp/1/message/interactive/media-carousel', { to: '447700900001', content: { body: { text: 'Look' }, action: { type: 'URL', cards: [{ header: { type: 'IMAGE', url: 'https://x/1.jpg' }, body: { text: 'One' }, button: { displayText: 'Open', url: 'https://x/1' } }, { header: { type: 'IMAGE', url: 'https://x/2.jpg' }, body: { text: 'Two' }, button: { displayText: 'Open', url: 'https://x/2' } }] } } }); b = body(r).custom.interactive;
+  ok('media carousel', b.type === 'carousel' && b.action.cards.length === 2 && b.action.cards[1].card_index === 1 && b.action.cards[1].action.parameters.url === 'https://x/2' && b.action.cards[0].header.image.link === 'https://x/1.jpg', b);
+  // template with every common piece
+  r = await call('POST', '/whatsapp/1/message/template', { bulkId: 'WB', messages: [{ from: '447700900100', to: '447700900001', messageId: 't1', content: { templateName: 'promo', language: 'en', templateData: { body: { placeholders: ['Dana', 'Acme'] }, header: { type: 'IMAGE', mediaUrl: 'https://x/h.jpg' }, buttons: [{ type: 'QUICK_REPLY', parameter: 'yes' }, { type: 'URL', parameter: 'abc' }] } }, smsFailover: { from: 'Acme', text: 'fallback' }, callbackData: 'cb' }] });
+  b = body(r); const comps = b.custom.template.components;
+  ok('template', b.custom.type === 'template' && b.custom.template.name === 'promo' && b.custom.template.language.code === 'en' && comps[0].type === 'header' && comps[0].parameters[0].image.link === 'https://x/h.jpg' && comps[1].parameters[1].text === 'Acme' && comps[2].sub_type === 'quick_reply' && comps[2].index === '0' && comps[2].parameters[0].payload === 'yes' && comps[3].sub_type === 'url' && comps[3].index === '1', b);
+  ok('template sms failover', b.failover && b.failover[0].channel === 'sms' && b.failover[0].text === 'fallback' && b.failover[0].from === 'Acme', b.failover);
+  r = await call('POST', '/whatsapp/1/message/template', { messages: [{ to: '447700900001', content: { templateName: 'car', language: 'en', templateData: { body: { type: 'POSITIONAL_PARAMETERS', placeholders: ['Dana'] }, carousel: { cards: [{ header: { type: 'IMAGE', mediaUrl: 'https://x/1.jpg' }, buttons: [{ type: 'URL', parameter: 'p1' }] }, { header: { type: 'IMAGE', mediaUrl: 'https://x/2.jpg' }, body: { placeholders: ['x'] }, buttons: [{ type: 'QUICK_REPLY', parameter: 'q' }] }] } } } }] });
+  b = body(r).custom.template.components; const car = b.find((x) => x.type === 'carousel');
+  ok('template carousel', car && car.cards.length === 2 && car.cards[0].card_index === 0 && car.cards[0].components[1].sub_type === 'url' && car.cards[0].components[1].parameters[0].text === 'p1' && car.cards[1].components[1].type === 'body' && car.cards[1].components[2].sub_type === 'quick_reply', car);
+  r = await call('POST', '/whatsapp/1/message/template', { messages: [{ to: '447700900001', content: { templateName: 'n', language: 'en', templateData: { body: { type: 'NAMED_PARAMETERS', namedParameters: [{ parameterName: 'first', text: 'Dana' }] } } } }] }); b = body(r).custom.template.components[0].parameters[0];
+  ok('named parameters', b.parameter_name === 'first' && b.text === 'Dana', b);
+  r = await call('POST', '/whatsapp/1/message/text', { to: '447700900001', content: {} });
+  ok('validation error', r.status === 400 && r.body.requestError.serviceException.validationErrors['content.text'], r.body);
+  r = await call('POST', '/whatsapp/1/message/interactive/order-details', { to: '1', content: {} }); ok('unsupported is 501', r.status === 501, r.body);
+  // template create translation
+  r = await call('POST', '/whatsapp/2/senders/447700900100/templates', { name: 'welcome_x', language: 'en', category: 'MARKETING', structure: { header: { format: 'TEXT', text: 'Hi {{1}}', example: 'Dana' }, body: { text: 'Hello {{1}} from {{2}}', examples: ['Dana', 'Acme'] }, footer: { text: 'bye' }, buttons: [{ type: 'URL', text: 'Open', url: 'https://x/{{1}}', example: 'https://x/a' }, { type: 'QUICK_REPLY', text: 'Stop' }] } });
+  b = body(r);
+  ok('create template', b.name === 'welcome_x' && b.category === 'MARKETING' && b.components[0].example.header_text[0] === 'Dana' && b.components[1].example.body_text[0][1] === 'Acme' && b.components[2].text === 'bye' && b.components[3].buttons[0].example[0] === 'https://x/a' && b.parameter_format === 'POSITIONAL', b);
+  // reports: delivered then read, then inbound
+  const rx = receiver(8899); conn.forward.seenUrl = rx.url + '/seen'; conn.forward.inboundUrl = rx.url + '/in'; await core.saveConn(conn);
+  await core.regPut(conn, { id: 'wm1', vids: ['WUUID-1'], channel: 'whatsapp', family: 'whatsapp', fmt: 'wa', to: '447700900001', from: '447700900100', bulkId: '', sentAt: Date.now(), parts: 1, notifyUrl: rx.url + '/dlr', callbackData: 'cb' });
+  const H = `/hooks/${conn.id}/${conn.hookSecret}`; const post = (p, o) => fetch(t.base + H + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+  await post('/messages/status', { message_uuid: 'WUUID-1', to: '447700900001', from: '447700900100', timestamp: '2026-12-03T10:00:00Z', status: 'delivered', channel: 'whatsapp', usage: { price: '0.0529', currency: 'EUR' } });
+  await post('/messages/status', { message_uuid: 'WUUID-1', to: '447700900001', from: '447700900100', timestamp: '2026-12-03T10:00:05Z', status: 'read', channel: 'whatsapp' });
+  await post('/messages/inbound', { channel: 'whatsapp', message_uuid: 'IN-1', to: '447700900100', from: '447700900001', timestamp: '2026-12-03T10:01:00Z', profile: { name: 'Dana' }, message_type: 'reply', reply: { id: '1', title: 'Yes' }, context: { message_uuid: 'WUUID-1', message_from: '447700900100' } });
+  await post('/messages/inbound', { channel: 'whatsapp', message_uuid: 'IN-2', to: '447700900100', from: '447700900001', timestamp: '2026-12-03T10:01:00Z', message_type: 'image', image: { url: 'https://api.nexmo.com/v3/media/abc', caption: 'pic' } });
+  await wait(700);
+  const d = rx.got.filter((g) => g.path === '/dlr'), s = rx.got.filter((g) => g.path === '/seen'), i = rx.got.filter((g) => g.path === '/in');
+  ok('wa delivery report', d.length === 1 && d[0].body.results[0].status.name === 'DELIVERED_TO_HANDSET' && d[0].body.results[0].messageId === 'wm1' && d[0].body.results[0].price.pricePerMessage === 0.0529 && d[0].body.results[0].messageCount === 1, d.map((x) => x.body));
+  ok('wa seen report', s.length === 1 && s[0].body.results[0].messageId === 'wm1' && s[0].body.results[0].seenAt && s[0].body.results[0].from === '447700900100', s.map((x) => x.body));
+  const rep = i.find((x) => x.body.results[0].messageId === 'IN-1'), img = i.find((x) => x.body.results[0].messageId === 'IN-2');
+  ok('wa inbound button reply', rep && rep.body.results[0].message.type === 'INTERACTIVE_BUTTON_REPLY' && rep.body.results[0].message.id === '1' && rep.body.results[0].message.context.id === 'wm1' && rep.body.results[0].contact.name === 'Dana' && rep.body.results[0].integrationType === 'WHATSAPP', rep && rep.body);
+  ok('wa inbound image points at the bridge', img && img.body.results[0].message.type === 'IMAGE' && img.body.results[0].message.url.includes('/whatsapp/1/senders/447700900100/media/') && img.body.results[0].message.caption === 'pic', img && img.body);
+  rx.close(); done();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,19 @@
+{
+  "name": "infobip-bridge",
+  "version": "1.0.0",
+  "description": "Infobip-compatible API on top of Vonage: keep Infobip request and webhook formats for SMS, WhatsApp, RCS, Voice and Numbers, and run them on the Vonage APIs",
+  "main": "lib/library.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "@vonage/vcr-sdk": "^2.1.6",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
