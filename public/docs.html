@@ -50,7 +50,7 @@ ul{margin:8px 0 0 20px;padding:0}li{margin:5px 0}.two{display:grid;grid-template
 <div class="card"><h3 style="margin-top:0">Things the bridge does itself</h3><ul>
 <li><b>Scheduling.</b> <code>sendAt</code>, delivery time windows and sending speed limits are held and released by the bridge, with the <code>/bulks</code> endpoints to reschedule, pause and cancel.</li>
 <li><b>Pull endpoints.</b> Reports and inbox are kept so <code>GET .../reports</code> and <code>/inbox/reports</code> work, each item returned once.</li>
-<li><b>Logs.</b> Eight days of what went through the bridge.</li>
+<li><b>Logs and usage.</b> Eight days of message logs, and permanent daily summaries for usage and metrics.</li>
 <li><b>Template media.</b> Example media for WhatsApp templates is downloaded and uploaded to WhatsApp for you.</li>
 <li><b>Retries.</b> Your webhook is retried on errors and timeouts.</li>
 <li><b>Blocklist.</b> Destinations on your blocklist are refused before they reach Vonage.</li>
@@ -59,9 +59,10 @@ ul{margin:8px 0 0 20px;padding:0}li{margin:5px 0}.two{display:grid;grid-template
 <div class="card"><h3 style="margin-top:0">Differences to plan for</h3><ul>
 <li><b>Senders.</b> WhatsApp numbers and RCS agents must exist on the Vonage account and be linked to the connection's Vonage application. SMS sender rules are Vonage's and vary by country.</li>
 <li><b>WhatsApp templates.</b> Templates live in the WhatsApp Business Account. If the number is moved to Vonage with its account, they come with it; a new account needs them created again (the template endpoints here do that).</li>
-<li><b>2FA.</b> Codes are sent by Vonage Verify with its own message wording, in the template language. Code length, expiry, sender and channel are honoured; a custom message text is stored but not sent, and Verify allows at most 3 wrong attempts.</li>
-<li><b>Registration requests</b> are recorded and returned, but not filed with carriers: sender and number registration is done with Vonage.</li>
-<li><b>Not translated.</b> URL shortening and click tracking, conversion tracking, WhatsApp payments and quality rating, RCS capability checks and provider templates, creating RCS senders, IVR scenarios, number masking, stored voice files and mid-call recording. Each is listed above with what to use on Vonage.</li>
+<li><b>2FA.</b> Vonage Verify is used when a template fits it. When it does not (custom wording on an account without Verify custom templates, more than 3 attempts, validity over 15 minutes, extra placeholders) the bridge makes the PIN, sends your exact text over Vonage SMS or voice and checks the code itself, so every setting is honoured. A dry run shows which way a request goes and why.</li>
+<li><b>Registration requests.</b> RCS launch goes to the carriers through Channel Manager, number purchase to the Numbers API, 10DLC brand and campaign to the 10DLC API. Alphanumeric sender registration has no Vonage API, so it is delivered to the registration desk set on the connection, who file it and report the outcome back.</li>
+<li><b>RCS senders</b> are created on Vonage from the Infobip fields; Vonage also needs a registered brand and the countries to run in.</li>
+<li><b>Not translated.</b> URL shortening and click tracking, conversion tracking, WhatsApp payments, RCS capability checks and provider templates, IVR scenarios, number masking, stored voice files and mid-call recording. Each is listed above with what to use on Vonage.</li>
 <li><b>Voices.</b> Text-to-speech uses the Vonage voice for the language; a named voice cannot be chosen.</li></ul></div>
 
 <h2>Run it yourself</h2>

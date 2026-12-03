@@ -24,22 +24,27 @@ Every endpoint the bridge answers is listed, with its coverage level and notes, 
 | Voice messages | `/tts/3/single`, `/multi`, `/advanced`: text-to-speech or audio, key collection, repeat, transfers, machine detection, retries; `/voice/ctc/1/send` click-to-call; reports and logs | Voice API with NCCO |
 | Calls API | Create, get, hang up, say, play, capture DTMF, send DTMF, connect, dialogs; call events | Voice API |
 | Numbers and account | Search, buy, list, cancel, inbound SMS forwarding, voice setup; balance | Numbers API, Account API |
-| 2FA | `/2fa/2/applications`, message templates, send / resend / verify PIN over SMS, voice and email | Verify API (v2) |
+| 2FA | `/2fa/2/applications`, message templates, send / resend / verify PIN over SMS, voice and email | Verify API (v2), or SMS / Voice API when the bridge runs the PIN |
 | Number lookup | `/number/1/query`, `/number/1/notify` | Number Insight |
 | Webhook settings | `/subscriptions/1/...` subscriptions, notification profiles, BASIC security | Kept by the bridge and applied when it forwards webhooks |
 | Blocklist | `/platform/1/blocklists` | Kept and enforced by the bridge: blocked destinations never reach Vonage |
-| Channel management | RCS senders (list, get, launch status, test numbers), WhatsApp business profile and logo | Channel Manager |
+| Channel management | RCS senders (create, update, list, launch status, test numbers, providers), WhatsApp business profile, logo and quality | Channel Manager |
 | Accounts | Sub-accounts, API keys, audit log, applications and entities | Subaccounts API, Audit API, bridge keys |
-| Usage and metrics | `/billing/1/usage/query`, `/metrics/1/query-aggregate-data` | Computed from the bridge's own records |
-| Registration | Resource search, registration requests (recorded only), inbound configurations | Numbers API; registration itself is filed with Vonage |
+| Usage and metrics | `/billing/1/usage/query`, `/metrics/1/query-aggregate-data` | Computed from the bridge's own records, kept permanently |
+| Registration | Resource search, registration requests (RCS launch, number purchase, 10DLC, alphanumeric), inbound configurations | Channel Manager, Numbers API, 10DLC API, registration desk |
 | Webhooks | Delivery reports, seen reports, incoming messages, voice reports, call events, in Infobip's shapes | Vonage status, inbound and event webhooks |
 
-Not translated, each with a pointer to what to use on Vonage instead: URL shortening and click tracking, conversion tracking, WhatsApp payments, WhatsApp quality rating, RCS capability checks and provider templates, creating RCS senders (Vonage needs carrier compliance details Infobip's body does not carry), IVR scenarios, number masking, stored voice files and mid-call recording.
+Not translated, each with a pointer to what to use on Vonage instead: URL shortening and click tracking, conversion tracking, WhatsApp payments, RCS capability checks and provider templates, IVR scenarios, number masking, stored voice files and mid-call recording.
 
-Two behaviours worth knowing before a migration:
+### Where Vonage works differently, and what the bridge does about it
 
-- **2FA wording.** Codes are sent by Vonage Verify, which uses its own message text in the template language. A custom `messageText` is stored but not sent. Code length, expiry, sender and channel are honoured; Verify allows at most 3 wrong attempts.
-- **Registration requests.** `/resources/1/requests` records the request and returns it, but does not file anything with carriers. The answer says so in a `note` field.
+| Infobip feature | Difference on Vonage | What the bridge does |
+|---|---|---|
+| 2FA message wording, attempts and validity | Vonage Verify has its own wording unless the account has custom templates, allows 3 attempts and 15 minutes at most | Uses Verify when the template fits it (with a Verify custom template for the wording when the account has that feature). Otherwise it makes the PIN itself, sends your exact `messageText` with its placeholders over Vonage SMS or voice, and checks the code itself, so every Infobip setting is honoured. Connection option `twoFa`: `auto` (default), `verify`, `exact`. A dry run shows which way a request will go and why |
+| Registration requests (`/resources/1/requests`) | Vonage has an API for some registrations and not others | `RCS_SENDER_LAUNCH` is submitted to the carriers through Channel Manager. `NUMBER_PURCHASE` buys the number. `TEN_DLC_BRAND` and `TEN_DLC_CAMPAIGN` (bridge additions) go to the Vonage 10DLC API. `ALPHANUMERIC_REGISTRATION` has no Vonage API, so it is delivered to a registration desk address set on the connection; the desk files it with Vonage and posts the outcome back, which the customer reads with `GET` |
+| Creating an RCS sender | Vonage calls it an agent, and needs a registered brand and the countries to run in | Creates the agent from the Infobip fields, matching the brand by name. Countries or carriers come from `"vonage": { "countries": ["GB"] }` in the request or from the connection defaults. Carrier compliance details can ride along in `vonage.carrierRequirements` or be added before launch |
+| Usage and metrics | Vonage's Reports API charges per record | The bridge folds each day of its own traffic into a permanent summary, so usage and metrics cover everything sent through it since setup, at no cost |
+| WhatsApp quality | Vonage publishes the messaging limit and number status, not the number's quality rating | `status` and `currentLimit` come from Channel Manager; `qualityRating` is the lowest quality score among the account's approved templates, or `UNKNOWN` |
 
 ### What the bridge does itself
 

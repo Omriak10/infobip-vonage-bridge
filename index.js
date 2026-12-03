@@ -68,14 +68,21 @@ app.post('/admin/api/connections/:id', adminOnly, A(async (req, res) => {
   const c = await core.getConn(req.params.id); if (!c) throw new Error('Connection not found'); const b = req.body || {};
   if (b.name) c.name = String(b.name).slice(0, 80);
   for (const k of ['sms', 'whatsapp', 'rcs', 'voice']) if (b.senders && k in b.senders) (c.senders = c.senders || {})[k] = String(b.senders[k] || '').trim().slice(0, 40);
-  for (const k of ['deliveryUrl', 'inboundUrl', 'seenUrl', 'voiceEventUrl']) if (b.forward && k in b.forward) { const v = String(b.forward[k] || '').trim(); if (v && !/^https?:\/\//i.test(v)) throw new Error('Webhook addresses must start with https://'); (c.forward = c.forward || {})[k] = v; }
-  if (b.options) c.options = Object.assign({}, c.options, { smsVia: ['messages', 'sms'].includes(b.options.smsVia) ? b.options.smsVia : (c.options || {}).smsVia });
+  for (const k of ['deliveryUrl', 'inboundUrl', 'seenUrl', 'voiceEventUrl', 'registrationUrl']) if (b.forward && k in b.forward) { const v = String(b.forward[k] || '').trim(); if (v && !/^https?:\/\//i.test(v)) throw new Error('Webhook addresses must start with https://'); (c.forward = c.forward || {})[k] = v; }
+  if (b.options) {
+    const o = b.options, cur = c.options || {}; const list = (v) => [].concat(v || []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter(Boolean);
+    c.options = Object.assign({}, cur, { smsVia: ['messages', 'sms'].includes(o.smsVia) ? o.smsVia : cur.smsVia, twoFa: ['auto', 'verify', 'exact'].includes(o.twoFa) ? o.twoFa : cur.twoFa, lookup: ['standard', 'advanced'].includes(o.lookup) ? o.lookup : cur.lookup });
+    if (o.rcs) c.options.rcs = Object.assign({}, cur.rcs, { brandId: String(o.rcs.brandId || '').trim() || undefined, countries: list(o.rcs.countries).map((x) => x.toUpperCase()), accountManagerEmail: String(o.rcs.accountManagerEmail || '').trim() || undefined });
+  }
   await core.saveConn(c); res.json({ connection: core.pubConn(c) });
 }));
 app.delete('/admin/api/connections/:id', adminOnly, A(async (req, res) => { await core.deleteConn(req.params.id); res.json({ ok: true }); }));
 app.post('/admin/api/connections/:id/keys', adminOnly, A(async (req, res) => { const c = await core.getConn(req.params.id); if (!c) throw new Error('Connection not found'); if ((await core.listKeys(c.id)).length >= 20) throw new Error('20 keys is the limit'); res.json(await core.issueKey(c.id, (req.body || {}).label)); }));
 app.delete('/admin/api/connections/:id/keys/:kid', adminOnly, A(async (req, res) => res.json({ ok: await core.revokeKey(req.params.id, req.params.kid) })));
 app.get('/admin/api/connections/:id/activity', adminOnly, A(async (req, res) => { const c = await core.getConn(req.params.id); if (!c) throw new Error('Connection not found'); res.json({ activity: (await state.lrange(`act:${c.id}`)).slice(-100).reverse() }); }));
+// registration requests: the console (or the registration desk, through its status address) reports the outcome
+app.get('/admin/api/connections/:id/requests', adminOnly, A(async (req, res) => { const c = await core.getConn(req.params.id); if (!c) throw new Error('Connection not found'); res.json({ requests: (await core.listRequests(c)).sort((a, b) => String(b.requestedDate).localeCompare(a.requestedDate)) }); }));
+app.post('/admin/api/connections/:id/requests/:rid', adminOnly, A(async (req, res) => { const c = await core.getConn(req.params.id); if (!c) throw new Error('Connection not found'); const x = await core.setRequestStatus(c, req.params.rid, (req.body || {}).status, (req.body || {}).note); if (!x) throw new Error('Request not found'); res.json({ request: x }); }));
 app.get('/admin/api/features', (req, res) => res.json({ features: core.FEATURES }));
 
 // ---------- the Infobip-shaped API ----------
